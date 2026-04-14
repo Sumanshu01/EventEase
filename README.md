@@ -1,4 +1,4 @@
-# 🎟️ EventEase – Blazor Event Management App
+﻿# 🎟️ EventEase – Blazor Event Management App
 
 A full-featured Blazor Server application for creating, browsing, and registering for events.  
 Built across three activities using **Microsoft Copilot** as an AI coding assistant.
@@ -41,6 +41,7 @@ EventEase/
 ## How to Run
 
 ### Prerequisites
+
 - [.NET 8 SDK](https://dotnet.microsoft.com/download)
 - Any IDE (Visual Studio 2022, VS Code + C# Dev Kit, Rider)
 
@@ -62,29 +63,32 @@ dotnet run
 ## Features by Activity
 
 ### Activity 1 – Foundational Components
+
 | Feature | File |
 |---|---|
-| `EventModel` with DataAnnotations validation | `Models/EventModel.cs` |
-| `EventCard` component with **two-way data binding** (`@bind-Value`, `EventChanged` callback) | `Components/EventCard.razor` |
-| Inline edit/save flow on the card using a deep-copy pattern | `Components/EventCard.razor` |
-| `EventList` page with category filter tabs | `Pages/EventList.razor` |
+| EventModel with DataAnnotations validation | Models/EventModel.cs |
+| EventCard component with **two-way data binding** (`@bind-Value`, `EventChanged` callback) | Components/EventCard.razor |
+| Inline edit/save flow on the card using a deep-copy pattern | Components/EventCard.razor |
+| EventList page with category filter tabs | Pages/EventList.razor |
 
 ### Activity 2 – Debugging & Optimization
+
 | Bug Fixed | Location | Fix Applied |
 |---|---|---|
-| `/events` returned 404 because `Category` was a required route param | `EventList.razor` | Changed `@page "/events/{Category}"` to two `@page` directives; made param nullable |
-| Unknown event IDs threw `NullReferenceException` | `EventDetail.razor` | Added null-check and rendered a friendly 404 message |
-| Router had no `<NotFound>` branch, causing blank pages | `App.razor` | Added `<NotFound>` with `LayoutView` |
-| Input validation: `AgreeToTerms` bool can't use `[Required]` | `RegistrationForm.razor` | Added manual check before form submission |
+| `/events` returned 404 because `Category` was a required route param | EventList.razor | Changed `@page "/events/{Category}"` to two `@page` directives; made param nullable |
+| Unknown event IDs threw `NullReferenceException` | EventDetail.razor | Added null-check and rendered a friendly 404 message |
+| Router had no `<NotFound>` branch, causing blank pages | App.razor | Added `<NotFound>` with `LayoutView` |
+| Input validation: `AgreeToTerms` bool can't use `[Required]` | RegistrationForm.razor | Added manual check before form submission |
 
 ### Activity 3 – Advanced Features
+
 | Feature | File |
 |---|---|
-| `RegistrationForm` with full client-side validation, duplicate-check, async submit | `Pages/RegistrationForm.razor` |
-| `UserSessionService` – scoped, event-driven state management | `Services/UserSessionService.cs` |
-| Session auto-populates form fields for signed-in users | `RegistrationForm.razor` |
-| `AttendanceTracker` – per-event check-in table with undo, live stats | `Pages/AttendanceTracker.razor` |
-| `OnChange` event on session service drives real-time UI updates | `NavMenu.razor`, `AttendanceTracker.razor` |
+| RegistrationForm with full client-side validation, duplicate-check, async submit | Pages/RegistrationForm.razor |
+| UserSessionService – scoped, event-driven state management | Services/UserSessionService.cs |
+| Session auto-populates form fields for signed-in users | Pages/RegistrationForm.razor |
+| AttendanceTracker – per-event check-in table with undo, live stats | Pages/AttendanceTracker.razor |
+| OnChange event on session service drives real-time UI updates | NavMenu.razor, AttendanceTracker.razor |
 
 ---
 
@@ -161,5 +165,4 @@ The most important skill when using Copilot was **prompt specificity**: vague pr
 ## License
 
 MIT – feel free to use and adapt for your own projects.
-#   E v e n t E a s e  
- 
+
