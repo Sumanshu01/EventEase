@@ -1,0 +1,117 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   EventDetail.razor  –  Activity 2 & 3 deliverable
+   Shows full event details and links to the registration form.
+   Demonstrates routing fix: graceful 404 handling when event ID is invalid.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+@page "/event/{EventId:int}"
+
+@using EventEase.Models
+@using EventEase.Services
+
+@inject EventService EventSvc
+@inject UserSessionService Session
+@inject NavigationManager Nav
+
+<PageTitle>@(currentEvent?.Name ?? "Event Not Found") – EventEase</PageTitle>
+
+@if (currentEvent is null)
+{
+    @* ── Activity 2 fix: render a friendly 404 instead of throwing ─────────── *@
+    <div class="not-found">
+        <h2>Event Not Found</h2>
+        <p>The event you're looking for doesn't exist or has been removed.</p>
+        <button class="btn btn--primary" @onclick='() => Nav.NavigateTo("/events")'>
+            ← Back to Events
+        </button>
+    </div>
+}
+else
+{
+    <div class="event-detail">
+
+        <nav class="breadcrumb">
+            <a href="/events">Events</a> / <span>@currentEvent.Name</span>
+        </nav>
+
+        <div class="event-detail__hero">
+            <div class="event-detail__meta-tag">@currentEvent.Category</div>
+            <h1>@currentEvent.Name</h1>
+            <p class="event-detail__organizer">Organised by @currentEvent.OrganizerName</p>
+        </div>
+
+        <div class="event-detail__body">
+            <div class="event-detail__info">
+                <p class="event-detail__description">@currentEvent.Description</p>
+
+                <ul class="detail-list">
+                    <li>
+                        <strong>📅 Date &amp; Time</strong>
+                        @currentEvent.EventDate.ToString("dddd, MMMM d yyyy 'at' h:mm tt")
+                    </li>
+                    <li>
+                        <strong>📍 Location</strong>
+                        @currentEvent.Location
+                    </li>
+                    <li>
+                        <strong>👥 Attendance</strong>
+                        @currentEvent.RegisteredCount of @currentEvent.Capacity registered
+                        (@currentEvent.AvailableSpots spots remaining)
+                    </li>
+                </ul>
+
+                <div class="capacity-bar capacity-bar--large">
+                    <div class="capacity-bar__fill" style="width: @(currentEvent.FillPercentage)%;"></div>
+                </div>
+            </div>
+
+            <aside class="event-detail__sidebar">
+                @if (Session.IsRegisteredFor(EventId))
+                {
+                    <div class="registration-status registration-status--confirmed">
+                        <span>✅ You're registered!</span>
+                        <button class="btn btn--ghost btn--small" @onclick="CancelRegistration">
+                            Cancel Registration
+                        </button>
+                    </div>
+                }
+                else if (currentEvent.IsFull)
+                {
+                    <div class="registration-status registration-status--full">
+                        <span>🚫 This event is fully booked.</span>
+                    </div>
+                }
+                else
+                {
+                    <button class="btn btn--primary btn--large"
+                            @onclick='() => Nav.NavigateTo($"/register/{EventId}")'>
+                        Register Now →
+                    </button>
+                }
+            </aside>
+        </div>
+
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private EventModel? currentEvent;
+
+    protected override void OnParametersSet()
+    {
+        // Activity 2 fix: previously threw NullReferenceException on unknown IDs.
+        currentEvent = EventSvc.GetById(EventId);
+    }
+
+    private void CancelRegistration()
+    {
+        if (Session.CancelRegistration(EventId))
+            EventSvc.CancelAttendee(EventId);
+
+        // Re-read updated event state.
+        currentEvent = EventSvc.GetById(EventId);
+    }
+}

@@ -1,0 +1,22 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   App.razor – Root component with Router
+   Activity 2 fix: added NotFound handler so unknown URLs display a friendly
+   message instead of a blank page or unhandled exception.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Page Not Found – EventEase</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <div class="not-found">
+                <h2>404 – Page Not Found</h2>
+                <p>The page you requested does not exist.</p>
+                <a href="/events" class="btn btn--primary">← Back to Events</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

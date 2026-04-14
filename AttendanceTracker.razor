@@ -1,0 +1,219 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   AttendanceTracker.razor  –  Activity 3 deliverable
+   Shows all events, lists their registrations, and lets an organizer
+   mark attendees as checked-in.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+@page "/attendance"
+
+@using EventEase.Models
+@using EventEase.Services
+
+@inject EventService EventSvc
+@inject UserSessionService Session
+@inject NavigationManager Nav
+
+<PageTitle>Attendance Tracker – EventEase</PageTitle>
+
+<div class="page-header">
+    <h1>Attendance Tracker</h1>
+    <p class="page-subtitle">Manage check-ins and monitor attendance across all events.</p>
+</div>
+
+@* ── Session check ─────────────────────────────────────────────────────── *@
+@if (!Session.IsLoggedIn)
+{
+    <div class="alert alert--info">
+        <strong>Sign in</strong> to see your registrations and check-in status.
+        <button class="btn btn--primary btn--small" @onclick="ShowSignIn">Sign In</button>
+    </div>
+}
+
+@* ── Quick sign-in panel ───────────────────────────────────────────────── *@
+@if (showSignInPanel)
+{
+    <div class="inline-signin">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Your Name</label>
+                <input class="form-control" @bind="signInName" placeholder="Jane Doe" />
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input class="form-control" type="email" @bind="signInEmail" placeholder="jane@example.com" />
+            </div>
+        </div>
+        <button class="btn btn--primary" @onclick="DoSignIn">Sign In</button>
+        <button class="btn btn--ghost" @onclick="() => showSignInPanel = false">Cancel</button>
+    </div>
+}
+
+@* ── Summary cards ─────────────────────────────────────────────────────── *@
+<div class="stats-row">
+    <div class="stat-card">
+        <span class="stat-card__value">@events.Count</span>
+        <span class="stat-card__label">Active Events</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-card__value">@totalRegistered</span>
+        <span class="stat-card__label">Total Registered</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-card__value">@checkedInCount</span>
+        <span class="stat-card__label">Checked In</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-card__value">@Session.UserRegistrations.Count</span>
+        <span class="stat-card__label">Your Registrations</span>
+    </div>
+</div>
+
+@* ── Per-event attendance panels ───────────────────────────────────────── *@
+@foreach (var evt in events)
+{
+    var regs = GetRegistrationsForEvent(evt.Id);
+
+    <div class="attendance-panel">
+        <div class="attendance-panel__header" @onclick="() => ToggleEvent(evt.Id)">
+            <div>
+                <h3>@evt.Name</h3>
+                <small>@evt.EventDate.ToString("MMM d, yyyy") &nbsp;·&nbsp; @evt.Location</small>
+            </div>
+            <div class="attendance-panel__stats">
+                <span>@regs.Count(r => r.HasAttended) / @regs.Count checked in</span>
+                <span class="toggle-icon">@(expandedEvents.Contains(evt.Id) ? "▲" : "▼")</span>
+            </div>
+        </div>
+
+        @if (expandedEvents.Contains(evt.Id))
+        {
+            <div class="attendance-panel__body">
+                @if (!regs.Any())
+                {
+                    <p class="empty-message">No registrations for this event yet.</p>
+                }
+                else
+                {
+                    <table class="attendance-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Dietary</th>
+                                <th>Registered</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var reg in regs)
+                            {
+                                <tr class="@(reg.HasAttended ? "row--checked-in" : "")">
+                                    <td>@reg.FullName</td>
+                                    <td>@reg.Email</td>
+                                    <td>@reg.DietaryPreferences</td>
+                                    <td>@reg.RegistrationDate.ToString("MMM d")</td>
+                                    <td>
+                                        @if (reg.HasAttended)
+                                        {
+                                            <span class="badge badge--success">
+                                                ✅ Checked in @reg.CheckInTime?.ToString("h:mm tt")
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge--pending">⏳ Pending</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!reg.HasAttended)
+                                        {
+                                            <button class="btn btn--small btn--primary"
+                                                    @onclick="() => CheckIn(reg)">
+                                                Check In
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn--small btn--ghost"
+                                                    @onclick="() => UndoCheckIn(reg)">
+                                                Undo
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<EventModel> events = new();
+
+    // In a real app this would come from a database.
+    // For the demo we use the session's registrations as a shared list.
+    private HashSet<int> expandedEvents = new();
+
+    private int totalRegistered => events.Sum(e => e.RegisteredCount);
+    private int checkedInCount => Session.UserRegistrations.Count(r => r.HasAttended);
+
+    // ── Sign-in helpers ───────────────────────────────────────────────────────────
+    private bool showSignInPanel = false;
+    private string signInName = string.Empty;
+    private string signInEmail = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        events = EventSvc.GetActive();
+        Session.OnChange += StateHasChanged;
+    }
+
+    public void Dispose() => Session.OnChange -= StateHasChanged;
+
+    private void ShowSignIn() => showSignInPanel = true;
+
+    private void DoSignIn()
+    {
+        if (!string.IsNullOrWhiteSpace(signInName) && !string.IsNullOrWhiteSpace(signInEmail))
+        {
+            Session.SignIn(signInName, signInEmail);
+            showSignInPanel = false;
+        }
+    }
+
+    // ── Event toggle ──────────────────────────────────────────────────────────────
+    private void ToggleEvent(int eventId)
+    {
+        if (!expandedEvents.Add(eventId))
+            expandedEvents.Remove(eventId);
+    }
+
+    // ── Registration helpers ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// In a production app, registrations would be fetched from a database keyed
+    /// by eventId.  Here we use the session list as a simple demonstration.
+    /// </summary>
+    private List<RegistrationModel> GetRegistrationsForEvent(int eventId) =>
+        Session.UserRegistrations
+               .Where(r => r.EventId == eventId)
+               .ToList();
+
+    private void CheckIn(RegistrationModel reg)
+    {
+        reg.HasAttended = true;
+        reg.CheckInTime = DateTime.Now;
+        StateHasChanged();
+    }
+
+    private void UndoCheckIn(RegistrationModel reg)
+    {
+        reg.HasAttended = false;
+        reg.CheckInTime = null;
+        StateHasChanged();
+    }
+}

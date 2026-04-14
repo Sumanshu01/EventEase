@@ -1,0 +1,35 @@
+@* NavMenu.razor – Shared navigation bar *@
+
+<header class="navbar">
+    <a href="/" class="navbar__brand">
+        <span class="brand-icon">🎟️</span>
+        <span class="brand-name">EventEase</span>
+    </a>
+
+    <button class="navbar__toggle" @onclick="ToggleMenu" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+    </button>
+
+    <nav class="navbar__nav @(menuOpen ? "navbar__nav--open" : "")">
+        <NavLink href="/events" Match="NavLinkMatch.Prefix" class="nav-link">Events</NavLink>
+        <NavLink href="/attendance" Match="NavLinkMatch.Prefix" class="nav-link">Attendance</NavLink>
+    </nav>
+
+    @if (Session.IsLoggedIn)
+    {
+        <div class="navbar__user">
+            <span class="user-greeting">👋 @Session.UserName</span>
+            <button class="btn btn--ghost btn--small" @onclick="Session.SignOut">Sign Out</button>
+        </div>
+    }
+</header>
+
+@code {
+    [Inject] private UserSessionService Session { get; set; } = default!;
+    private bool menuOpen = false;
+
+    protected override void OnInitialized() => Session.OnChange += StateHasChanged;
+    public void Dispose() => Session.OnChange -= StateHasChanged;
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+}

@@ -1,0 +1,223 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   RegistrationForm.razor  –  Activity 3 deliverable
+   Full registration form with DataAnnotations validation, duplicate-check,
+   and session state update on success.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+@page "/register/{EventId:int}"
+
+@using EventEase.Models
+@using EventEase.Services
+
+@inject EventService EventSvc
+@inject UserSessionService Session
+@inject NavigationManager Nav
+
+<PageTitle>Register – EventEase</PageTitle>
+
+@if (targetEvent is null)
+{
+    <div class="not-found">
+        <h2>Event Not Found</h2>
+        <button class="btn btn--primary" @onclick='() => Nav.NavigateTo("/events")'>← Back to Events</button>
+    </div>
+}
+else if (registrationSuccess)
+{
+    @* ── Success state ───────────────────────────────────────────────────── *@
+    <div class="success-panel">
+        <div class="success-panel__icon">🎉</div>
+        <h2>You're Registered!</h2>
+        <p>
+            <strong>@registrationModel.FullName</strong>, your spot at
+            <strong>@targetEvent.Name</strong> is confirmed.
+            A confirmation has been sent to <strong>@registrationModel.Email</strong>.
+        </p>
+        <div class="success-panel__actions">
+            <button class="btn btn--primary" @onclick='() => Nav.NavigateTo($"/event/{EventId}")'>
+                View Event
+            </button>
+            <button class="btn btn--ghost" @onclick='() => Nav.NavigateTo("/events")'>
+                Browse More Events
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="registration-page">
+        <nav class="breadcrumb">
+            <a href="/events">Events</a> /
+            <a href="/event/@EventId">@targetEvent.Name</a> /
+            <span>Register</span>
+        </nav>
+
+        <div class="registration-page__header">
+            <h1>Register for @targetEvent.Name</h1>
+            <p>📅 @targetEvent.EventDate.ToString("MMMM d, yyyy") &nbsp;|&nbsp; 📍 @targetEvent.Location</p>
+            <p class="spots-remaining">
+                @targetEvent.AvailableSpots spot@(targetEvent.AvailableSpots != 1 ? "s" : "") remaining
+            </p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert--error">@errorMessage</div>
+        }
+
+        <EditForm Model="@registrationModel" OnValidSubmit="HandleValidSubmit" class="registration-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="validation-summary" />
+
+            @* ── Personal details ────────────────────────────────────────────── *@
+            <fieldset>
+                <legend>Personal Details</legend>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="firstName">First Name <span class="required">*</span></label>
+                        <InputText id="firstName" class="form-control" @bind-Value="registrationModel.FirstName"
+                                   placeholder="Jane" />
+                        <ValidationMessage For="@(() => registrationModel.FirstName)" />
+                    </div>
+                    <div class="form-group">
+                        <label for="lastName">Last Name <span class="required">*</span></label>
+                        <InputText id="lastName" class="form-control" @bind-Value="registrationModel.LastName"
+                                   placeholder="Doe" />
+                        <ValidationMessage For="@(() => registrationModel.LastName)" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address <span class="required">*</span></label>
+                    <InputText id="email" class="form-control" @bind-Value="registrationModel.Email"
+                               type="email" placeholder="jane@example.com" />
+                    <ValidationMessage For="@(() => registrationModel.Email)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone Number <span class="required">*</span></label>
+                    <InputText id="phone" class="form-control" @bind-Value="registrationModel.Phone"
+                               type="tel" placeholder="+1 (555) 000-0000" />
+                    <ValidationMessage For="@(() => registrationModel.Phone)" />
+                </div>
+            </fieldset>
+
+            @* ── Preferences ─────────────────────────────────────────────────── *@
+            <fieldset>
+                <legend>Preferences</legend>
+
+                <div class="form-group">
+                    <label for="dietary">Dietary Preferences</label>
+                    <InputSelect id="dietary" class="form-control" @bind-Value="registrationModel.DietaryPreferences">
+                        <option value="None">None / No restrictions</option>
+                        <option value="Vegetarian">Vegetarian</option>
+                        <option value="Vegan">Vegan</option>
+                        <option value="Gluten-Free">Gluten-Free</option>
+                        <option value="Halal">Halal</option>
+                        <option value="Kosher">Kosher</option>
+                        <option value="Other">Other</option>
+                    </InputSelect>
+                </div>
+            </fieldset>
+
+            @* ── Terms ───────────────────────────────────────────────────────── *@
+            <fieldset>
+                <legend>Terms &amp; Conditions</legend>
+                <div class="form-check">
+                    <InputCheckbox id="terms" @bind-Value="registrationModel.AgreeToTerms" />
+                    <label for="terms">
+                        I agree to the <a href="/terms" target="_blank">terms and conditions</a>
+                        and confirm my details are accurate.
+                        <span class="required">*</span>
+                    </label>
+                </div>
+                @if (showTermsError)
+                {
+                    <p class="validation-message">You must agree to the terms to continue.</p>
+                }
+            </fieldset>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary btn--large" disabled="@isSubmitting">
+                    @(isSubmitting ? "Processing…" : "Complete Registration")
+                </button>
+                <button type="button" class="btn btn--ghost"
+                        @onclick='() => Nav.NavigateTo($"/event/{EventId}")'>
+                    Cancel
+                </button>
+            </div>
+        </EditForm>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private EventModel? targetEvent;
+    private RegistrationModel registrationModel = new();
+    private bool registrationSuccess = false;
+    private bool isSubmitting = false;
+    private bool showTermsError = false;
+    private string errorMessage = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        targetEvent = EventSvc.GetById(EventId);
+
+        // Pre-fill email from active session if available.
+        if (Session.IsLoggedIn)
+        {
+            registrationModel.Email = Session.UserEmail ?? string.Empty;
+            var nameParts = (Session.UserName ?? string.Empty).Split(' ', 2);
+            registrationModel.FirstName = nameParts.Length > 0 ? nameParts[0] : string.Empty;
+            registrationModel.LastName  = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+        }
+
+        registrationModel.EventId = EventId;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        showTermsError = false;
+        errorMessage = string.Empty;
+
+        // Custom validation: terms checkbox (DataAnnotations can't validate bool == true).
+        if (!registrationModel.AgreeToTerms)
+        {
+            showTermsError = true;
+            return;
+        }
+
+        // Prevent duplicate registration.
+        if (Session.IsRegisteredFor(EventId))
+        {
+            errorMessage = "You are already registered for this event.";
+            return;
+        }
+
+        isSubmitting = true;
+        StateHasChanged();
+
+        // Simulate async save (e.g. HTTP call to an API).
+        await Task.Delay(800);
+
+        var success = EventSvc.RegisterAttendee(EventId);
+        if (!success)
+        {
+            errorMessage = "Sorry, this event is now fully booked. Please try another event.";
+            isSubmitting = false;
+            return;
+        }
+
+        Session.AddRegistration(registrationModel);
+
+        // Update session user info if not yet signed in.
+        if (!Session.IsLoggedIn)
+            Session.SignIn(registrationModel.FullName, registrationModel.Email);
+
+        registrationSuccess = true;
+        isSubmitting = false;
+    }
+}

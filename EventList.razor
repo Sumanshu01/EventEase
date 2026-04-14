@@ -1,0 +1,112 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   EventList.razor  –  Activity 1 & 2 deliverable
+   Routable page that lists all active events, supports category filtering,
+   and demonstrates the routing fix from Activity 2.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+@page "/events"
+@page "/events/{Category}"
+
+@using EventEase.Models
+@using EventEase.Services
+@using EventEase.Components
+
+@inject EventService EventSvc
+@inject NavigationManager Nav
+
+<PageTitle>EventEase – All Events</PageTitle>
+
+<div class="page-header">
+    <h1>Upcoming Events</h1>
+    <p class="page-subtitle">Browse and register for events below.</p>
+</div>
+
+@* ── Category filter tabs ────────────────────────────────────────────────── *@
+<div class="filter-tabs">
+    <button class="filter-tab @(Category == null ? "filter-tab--active" : "")"
+            @onclick="() => FilterByCategory(null)">
+        All
+    </button>
+    @foreach (var cat in categories)
+    {
+        <button class="filter-tab @(Category == cat ? "filter-tab--active" : "")"
+                @onclick="() => FilterByCategory(cat)">
+            @cat
+        </button>
+    }
+</div>
+
+@* ── Results count ───────────────────────────────────────────────────────── *@
+<p class="results-count">Showing @filteredEvents.Count event@(filteredEvents.Count != 1 ? "s" : "")</p>
+
+@* ── Event grid ──────────────────────────────────────────────────────────── *@
+@if (filteredEvents.Count == 0)
+{
+    <div class="empty-state">
+        <span class="empty-state__icon">🗓️</span>
+        <h3>No events found</h3>
+        <p>Try selecting a different category or check back later.</p>
+    </div>
+}
+else
+{
+    <div class="event-grid">
+        @foreach (var evt in filteredEvents)
+        {
+            <EventCard Event="@evt"
+                       EventChanged="@(updated => HandleEventUpdated(updated))"
+                       ShowEditControls="false" />
+        }
+    </div>
+}
+
+@code {
+    // ── Route parameter ───────────────────────────────────────────────────────────
+    /// <summary>
+    /// Optional category filter passed via the /events/{Category} route.
+    /// Fix from Activity 2: was previously a required param causing 404 on /events.
+    /// </summary>
+    [Parameter]
+    public string? Category { get; set; }
+
+    // ── State ─────────────────────────────────────────────────────────────────────
+    private List<EventModel> allEvents = new();
+    private List<EventModel> filteredEvents = new();
+    private List<string> categories = new();
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────────
+    protected override void OnInitialized()
+    {
+        allEvents = EventSvc.GetActive();
+        categories = EventSvc.GetCategories();
+        ApplyFilter();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Called whenever the route parameter changes (e.g. tab click updates URL).
+        ApplyFilter();
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────
+    private void ApplyFilter()
+    {
+        filteredEvents = string.IsNullOrEmpty(Category)
+            ? allEvents
+            : allEvents.Where(e => e.Category.Equals(Category, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void FilterByCategory(string? cat)
+    {
+        // Update URL to reflect selected filter – fixes browser back-button support.
+        var path = cat is null ? "/events" : $"/events/{cat}";
+        Nav.NavigateTo(path);
+    }
+
+    private void HandleEventUpdated(EventModel updated)
+    {
+        EventSvc.Update(updated);
+        allEvents = EventSvc.GetActive();
+        ApplyFilter();
+    }
+}

@@ -1,0 +1,176 @@
+@* ──────────────────────────────────────────────────────────────────────────
+   EventCard.razor  –  Activity 1 deliverable
+   Displays a single event's details and exposes two-way data binding so the
+   parent page can both read and update the EventModel it passes in.
+   ────────────────────────────────────────────────────────────────────────── *@
+
+@using EventEase.Models
+@inject NavigationManager Nav
+
+<div class="event-card @(Event.IsFull ? "event-card--full" : "") @(IsEditing ? "event-card--editing" : "")">
+
+    @if (!IsEditing)
+    {
+        @* ── READ VIEW ──────────────────────────────────────────────────────── *@
+        <div class="event-card__header">
+            <span class="event-card__category">@Event.Category</span>
+            @if (Event.IsFull)
+            {
+                <span class="event-card__badge event-card__badge--full">Fully Booked</span>
+            }
+            else if (Event.FillPercentage >= 80)
+            {
+                <span class="event-card__badge event-card__badge--warning">Almost Full</span>
+            }
+        </div>
+
+        <h3 class="event-card__title">@Event.Name</h3>
+        <p class="event-card__description">@Event.Description</p>
+
+        <ul class="event-card__meta">
+            <li><span class="meta-icon">📅</span> @Event.EventDate.ToString("ddd, MMM d yyyy – h:mm tt")</li>
+            <li><span class="meta-icon">📍</span> @Event.Location</li>
+            <li><span class="meta-icon">👤</span> Organised by @Event.OrganizerName</li>
+        </ul>
+
+        <div class="event-card__capacity">
+            <div class="capacity-bar">
+                <div class="capacity-bar__fill" style="width: @(Event.FillPercentage)%;"></div>
+            </div>
+            <small>@Event.RegisteredCount / @Event.Capacity registered (@Event.AvailableSpots spots left)</small>
+        </div>
+
+        <div class="event-card__actions">
+            <button class="btn btn--primary" @onclick="GoToDetail" disabled="@Event.IsFull">
+                @(Event.IsFull ? "Fully Booked" : "View & Register")
+            </button>
+
+            @if (ShowEditControls)
+            {
+                <button class="btn btn--secondary" @onclick="StartEditing">Edit</button>
+                <button class="btn btn--danger" @onclick="() => OnDelete.InvokeAsync(Event.Id)">Delete</button>
+            }
+        </div>
+    }
+    else
+    {
+        @* ── EDIT VIEW (two-way data binding) ────────────────────────────────── *@
+        <EditForm Model="@editCopy" OnValidSubmit="SaveEdits">
+            <DataAnnotationsValidator />
+
+            <div class="form-group">
+                <label>Event Name</label>
+                <InputText class="form-control" @bind-Value="editCopy.Name" />
+                <ValidationMessage For="@(() => editCopy.Name)" />
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <InputTextArea class="form-control" @bind-Value="editCopy.Description" rows="3" />
+                <ValidationMessage For="@(() => editCopy.Description)" />
+            </div>
+
+            <div class="form-row">
+                <div class="form-group form-group--half">
+                    <label>Date &amp; Time</label>
+                    <InputDate class="form-control" @bind-Value="editCopy.EventDate" Type="InputDateType.DateTimeLocal" />
+                    <ValidationMessage For="@(() => editCopy.EventDate)" />
+                </div>
+                <div class="form-group form-group--half">
+                    <label>Category</label>
+                    <InputSelect class="form-control" @bind-Value="editCopy.Category">
+                        <option value="General">General</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Workshop">Workshop</option>
+                        <option value="Networking">Networking</option>
+                        <option value="Design">Design</option>
+                        <option value="Business">Business</option>
+                    </InputSelect>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Location</label>
+                <InputText class="form-control" @bind-Value="editCopy.Location" />
+                <ValidationMessage For="@(() => editCopy.Location)" />
+            </div>
+
+            <div class="form-row">
+                <div class="form-group form-group--half">
+                    <label>Capacity</label>
+                    <InputNumber class="form-control" @bind-Value="editCopy.Capacity" />
+                    <ValidationMessage For="@(() => editCopy.Capacity)" />
+                </div>
+                <div class="form-group form-group--half">
+                    <label>Organizer</label>
+                    <InputText class="form-control" @bind-Value="editCopy.OrganizerName" />
+                </div>
+            </div>
+
+            <div class="form-group form-check">
+                <InputCheckbox @bind-Value="editCopy.IsActive" id="isActive" />
+                <label for="isActive">Event is active / visible</label>
+            </div>
+
+            <div class="event-card__actions">
+                <button type="submit" class="btn btn--primary">Save Changes</button>
+                <button type="button" class="btn btn--ghost" @onclick="CancelEditing">Cancel</button>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    // ── Parameters ────────────────────────────────────────────────────────────────
+
+    /// <summary>The event to display. Supports two-way binding via EventChanged.</summary>
+    [Parameter, EditorRequired]
+    public EventModel Event { get; set; } = default!;
+
+    /// <summary>Callback raised when the event is saved after editing.</summary>
+    [Parameter]
+    public EventCallback<EventModel> EventChanged { get; set; }
+
+    /// <summary>When true, shows Edit / Delete buttons on the card.</summary>
+    [Parameter]
+    public bool ShowEditControls { get; set; } = false;
+
+    /// <summary>Callback raised when the user requests deletion of this event.</summary>
+    [Parameter]
+    public EventCallback<int> OnDelete { get; set; }
+
+    // ── State ─────────────────────────────────────────────────────────────────────
+    private bool IsEditing { get; set; } = false;
+    private EventModel editCopy = new();
+
+    // ── Handlers ──────────────────────────────────────────────────────────────────
+    private void GoToDetail() => Nav.NavigateTo($"/event/{Event.Id}");
+
+    private void StartEditing()
+    {
+        // Create a shallow copy so cancellation doesn't mutate the original.
+        editCopy = new EventModel
+        {
+            Id = Event.Id,
+            Name = Event.Name,
+            Description = Event.Description,
+            EventDate = Event.EventDate,
+            Location = Event.Location,
+            Capacity = Event.Capacity,
+            RegisteredCount = Event.RegisteredCount,
+            Category = Event.Category,
+            OrganizerName = Event.OrganizerName,
+            IsActive = Event.IsActive
+        };
+        IsEditing = true;
+    }
+
+    private async Task SaveEdits()
+    {
+        // Push changes back to parent via two-way binding callback.
+        await EventChanged.InvokeAsync(editCopy);
+        IsEditing = false;
+    }
+
+    private void CancelEditing() => IsEditing = false;
+}
