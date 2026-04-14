@@ -7,7 +7,7 @@ Built across three activities using **Microsoft Copilot** as an AI coding assist
 
 ## Live Demo / Repository
 
-> **GitHub URL:** *(replace with your public repo URL after uploading)*
+> **GitHub URL:** *https://github.com/Sumanshu01/EventEase*
 
 ---
 
